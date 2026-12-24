@@ -3,16 +3,38 @@
 REST API for a turf (sports ground) booking platform. Players book hourly slots,
 turf owners approve and manage their grounds, and an admin oversees the platform.
 
-- **Stack:** Node.js, Express, PostgreSQL, Prisma, JWT, Stripe (test mode), Google sign-in.
-- **Client repo:** the Next.js frontend lives in a separate repository.
+| | |
+|---|---|
+| Live site | https://turfbooking-sage.vercel.app |
+| Live API | https://turf-booking-server-1ine.onrender.com |
+| Client code | https://github.com/ashikurahman1/turf-booking-client |
+| Server code | https://github.com/ashikurahman1/turf-booking-server |
+
+**Stack:** Node.js, Express, TypeScript, PostgreSQL, Prisma, Zod, JWT, Stripe (test mode), Google sign-in
+
+## The problem
+
+Most turfs take bookings by phone. A player cannot see which hours are free, and
+two teams can be promised the same hour. Here the free hours are on the site, an
+hour is paid online, and the database refuses to sell it twice.
 
 ## Roles
 
 | Role | Can do |
 |---|---|
-| USER (player) | Browse turfs, book a slot, pay, see own bookings, review a turf after playing |
-| OWNER | Create and manage own turfs, see and approve bookings on them |
-| ADMIN | See all users, change a user's role, block a user, see all payments and platform stats |
+| USER (player) | Browse turfs, book a slot, pay, cancel and get a refund, see own bookings, review a turf after playing |
+| OWNER | Create and manage own turfs; see, approve, complete and cancel bookings on them |
+| ADMIN | See all users, change a user's role, block a user, manage sports, see all payments and platform stats |
+
+### Booking status
+
+```
+PENDING -> PAID -> APPROVED -> COMPLETED
+```
+
+The server moves a booking to `PAID` after it checks with Stripe. The owner (or
+admin) approves and completes it. It can become `CANCELLED` before it is
+completed; money that was paid goes back.
 
 ## Run locally
 
@@ -34,10 +56,10 @@ npm run dev              # API on http://localhost:5000
 | `DIRECT_URL` | Direct PostgreSQL connection (used by `prisma migrate`) |
 | `JWT_SECRET` | Secret for signing login tokens |
 | `CLIENT_URL` | Frontend address, for Stripe redirects and CORS |
-| `GOOGLE_CLIENT_ID` | Google OAuth client id (for Google sign-in) |
+| `GOOGLE_CLIENT_ID` | Google OAuth client id. Its redirect URI is `<client address>/api/auth/google/return` |
 | `STRIPE_SECRET_KEY` | Stripe **test** secret key |
 
-### Test logins (from the seed)
+### Test logins (from the seed, live site too)
 
 | Role | Email | Password |
 |---|---|---|
@@ -58,7 +80,7 @@ Base path: `/api`. All responses use `{ success, message, data }`.
 
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /auth/register`, `/auth/login`, `/auth/google`, `/auth/google/return`, `/auth/logout`, `GET /auth/me` |
+| Auth | `POST /auth/register`, `/auth/login`, `/auth/google/return`, `/auth/logout`, `GET /auth/me` |
 | Categories | `GET /categories`; admin: `POST`, `PATCH /:id`, `DELETE /:id` |
 | Turfs | `GET /turfs` (search, filter, sort, pagination), `GET /turfs/:id`, `GET /turfs/mine/list`; owner/admin: `POST`, `PATCH /:id`, `DELETE /:id` |
 | Bookings | `GET /bookings/availability`, `POST /bookings`, `GET /bookings/mine`, `GET /bookings/owner`, `PATCH /:id/approve`, `/:id/complete`, `/:id/cancel` |
@@ -75,6 +97,8 @@ Base path: `/api`. All responses use `{ success, message, data }`.
    requests (CSRF). The Next.js client forwards `/api/*` to this server, so the
    browser sees one site and the cookie works even though the two apps are
    deployed on different domains.
+   Google sign-in ends in the same cookie: Google posts a signed token to
+   `/auth/google/return`, and the server checks it before it logs anyone in.
 
 2. **No double booking.** A slot is `(turf, date, hour)`. Creating a booking runs
    inside a transaction that first checks the slot is free. As a hard safety net,
