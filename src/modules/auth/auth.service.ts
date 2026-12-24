@@ -47,7 +47,8 @@ export async function loginUser(input: LoginInput) {
 export async function googleLogin(input: { credential: string }) {
   const ticket = await googleClient
     .verifyIdToken({ idToken: input.credential, audience: env.googleClientId })
-    .catch(() => {
+    .catch((err: Error) => {
+      console.error("Google token refused:", err.message.slice(0, 80)); // never log the token itself
       throw new ApiError(401, "Google sign-in failed"); // forged or expired token
     });
   const payload = ticket.getPayload();

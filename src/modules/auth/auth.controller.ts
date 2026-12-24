@@ -21,18 +21,25 @@ export const login = asyncHandler(async (req, res) => {
 
 // Google sends the whole browser here, so the answer is a page to open, not JSON.
 export const googleReturn = asyncHandler(async (req, res) => {
+  // Without our real client id every Google token is refused, so say it plainly.
+  if (!env.googleClientId.endsWith(".apps.googleusercontent.com")) {
+    console.error("GOOGLE_CLIENT_ID is missing or wrong");
+    return res.redirect(303, `${env.clientUrl}/login?google=setup`);
+  }
+
   try {
     const input = googleReturnSchema.parse(req.body);
     // Google puts the same value in a cookie and in the form. Another site cannot
     // read or set our cookie, so a form it posts will not match.
-    if (req.cookies.g_csrf_token !== input.g_csrf_token) throw new ApiError(400, "Google sign-in failed");
+    if (req.cookies.g_csrf_token !== input.g_csrf_token)
+      throw new ApiError(400, "The form does not match our cookie");
 
     const { token } = await googleLogin(input);
     setLoginCookie(res, token);
     res.redirect(303, env.clientUrl + input.state);
   } catch (err) {
     const problem = err instanceof ApiError && err.status === 403 ? "blocked" : "failed";
-    if (!(err instanceof ApiError)) console.error("Google sign-in:", err);
+    console.error("Google sign-in:", err instanceof ApiError ? err.message : err);
     res.redirect(303, `${env.clientUrl}/login?google=${problem}`);
   }
 });
