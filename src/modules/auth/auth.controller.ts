@@ -2,7 +2,7 @@
 import { env } from "../../config/env.js";
 import { ApiError, asyncHandler, ok, requireUser } from "../../lib/http.js";
 import { clearLoginCookie, setLoginCookie } from "../../lib/jwt.js";
-import { googleReturnSchema, googleSchema, loginSchema, registerSchema } from "../../schemas.js";
+import { googleReturnSchema, loginSchema, registerSchema } from "../../schemas.js";
 import { registerUser, loginUser, googleLogin } from "./auth.service.js";
 
 export const register = asyncHandler(async (req, res) => {
@@ -17,13 +17,6 @@ export const login = asyncHandler(async (req, res) => {
   const { user, token } = await loginUser(input);
   setLoginCookie(res, token);
   ok(res, { user }, "Logged in successfully");
-});
-
-export const google = asyncHandler(async (req, res) => {
-  const input = googleSchema.parse(req.body);
-  const { user, token } = await googleLogin(input);
-  setLoginCookie(res, token);
-  ok(res, { user }, "Logged in with Google");
 });
 
 // Google sends the whole browser here, so the answer is a page to open, not JSON.

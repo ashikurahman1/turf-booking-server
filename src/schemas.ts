@@ -47,10 +47,9 @@ export const loginSchema = z.object({
   email,
   password: z.string({ required_error: "Enter your password" }).min(1, "Enter your password").max(200),
 });
-export const googleSchema = z.object({ credential: z.string().min(1).max(5000) });
-
 // The form that Google posts back to us after a sign-in.
-export const googleReturnSchema = googleSchema.extend({
+export const googleReturnSchema = z.object({
+  credential: z.string().min(1).max(5000),
   g_csrf_token: z.string().min(1),
   // The page to open next. Only a path on our own site is accepted.
   state: z.string().max(500).regex(/^\/(?![/\\])/).catch("/dashboard"),

@@ -42,8 +42,8 @@ export async function loginUser(input: LoginInput) {
   return { user: publicUser(user), token };
 }
 
-// The frontend signs in with Google, gets an ID token, and sends it here.
-// We verify it with Google, then create the account on first sign-in.
+// Google signs the person in and sends us an ID token.
+// We check that Google really signed it, then create the account on first sign-in.
 export async function googleLogin(input: { credential: string }) {
   const ticket = await googleClient
     .verifyIdToken({ idToken: input.credential, audience: env.googleClientId })
