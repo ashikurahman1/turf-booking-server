@@ -58,7 +58,7 @@ Base path: `/api`. All responses use `{ success, message, data }`.
 
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /auth/register`, `/auth/login`, `/auth/google`, `/auth/logout`, `GET /auth/me` |
+| Auth | `POST /auth/register`, `/auth/login`, `/auth/google`, `/auth/google/return`, `/auth/logout`, `GET /auth/me` |
 | Categories | `GET /categories`; admin: `POST`, `PATCH /:id`, `DELETE /:id` |
 | Turfs | `GET /turfs` (search, filter, sort, pagination), `GET /turfs/:id`, `GET /turfs/mine/list`; owner/admin: `POST`, `PATCH /:id`, `DELETE /:id` |
 | Bookings | `GET /bookings/availability`, `POST /bookings`, `GET /bookings/mine`, `GET /bookings/owner`, `PATCH /:id/approve`, `/:id/complete`, `/:id/cancel` |

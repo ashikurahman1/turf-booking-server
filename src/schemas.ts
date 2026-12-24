@@ -49,6 +49,13 @@ export const loginSchema = z.object({
 });
 export const googleSchema = z.object({ credential: z.string().min(1).max(5000) });
 
+// The form that Google posts back to us after a sign-in.
+export const googleReturnSchema = googleSchema.extend({
+  g_csrf_token: z.string().min(1),
+  // The page to open next. Only a path on our own site is accepted.
+  state: z.string().max(500).regex(/^\/(?![/\\])/).catch("/dashboard"),
+});
+
 // --- Turfs ---
 export const turfSchema = z.object({
   name,

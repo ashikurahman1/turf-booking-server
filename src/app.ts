@@ -14,6 +14,7 @@ export function createApp() {
   // Allow the deployed client to call the API and send its cookie.
   app.use(cors({ origin: env.clientUrl, credentials: true }));
   app.use(express.json()); // parse JSON request bodies
+  app.use(express.urlencoded({ extended: false })); // parse the form Google posts after a sign-in
   app.use(cookieParser()); // read the token cookie
 
   app.get("/", (_req, res) => ok(res, { name: "Turf Booking API" }, "API is running"));
