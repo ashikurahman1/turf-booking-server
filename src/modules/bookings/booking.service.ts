@@ -3,7 +3,7 @@ import { prisma } from "../../lib/prisma.js";
 import { ApiError } from "../../lib/http.js";
 import type { AuthUser } from "../../types.js";
 import type { BookingInput } from "../../schemas.js";
-import { closeCheckout, holdUntil, releaseExpiredHolds } from "./hold.js";
+import { closeCheckout, holdUntil, refundAndCancel, releaseExpiredHolds } from "./hold.js";
 
 // Which hours are already taken for a turf on a given day.
 export async function getAvailability(turfId: string, date: string) {
@@ -113,5 +113,6 @@ export async function cancelBooking(id: string, user: AuthUser) {
     throw new ApiError(409, "This booking can no longer be cancelled");
   if (booking.status === "PENDING" && (await closeCheckout(booking)))
     throw new ApiError(409, "This booking was just paid. Refresh to see it.");
+  if (booking.payment?.status === "PAID") return refundAndCancel(booking);
   return prisma.booking.update({ where: { id }, data: { status: "CANCELLED" } });
 }

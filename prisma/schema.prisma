@@ -103,7 +103,7 @@ model Payment {
   amount        Int
   provider      String   @default("stripe")
   transactionId String? // Stripe checkout session / payment intent id
-  status        String   @default("PENDING") // PENDING | PAID | FAILED
+  status        String   @default("PENDING") // PENDING | PAID | FAILED | REFUNDED
   createdAt     DateTime @default(now())
 }
 

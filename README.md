@@ -91,6 +91,10 @@ Base path: `/api`. All responses use `{ success, message, data }`.
    paid". After Stripe Checkout, the server asks Stripe whether the session is
    really `paid` before the booking becomes `PAID`. Prices are charged in BDT.
 
+5. **Cancelling a paid booking gives the money back.** The server refunds it
+   through Stripe first and cancels the booking only after that. A repeated
+   request refunds once, because it uses the same Stripe idempotency key.
+
 ## Project layout
 
 ```

@@ -1,6 +1,7 @@
 // A new booking holds its hour while the player pays. If the payment does not
 // arrive in time, the hour goes back on sale.
 import type { Booking, Payment } from "@prisma/client";
+import { ApiError } from "../../lib/http.js";
 import { prisma } from "../../lib/prisma.js";
 import { stripe } from "../../lib/stripe.js";
 
@@ -34,6 +35,30 @@ export async function closeCheckout(booking: Booking & { payment: Payment | null
   }
   if (session.status === "open") await stripe.checkout.sessions.expire(sessionId);
   return false;
+}
+
+// Give the player's money back through Stripe, then cancel the booking.
+// The money goes first: if Stripe refuses, the booking stays as it was.
+export async function refundAndCancel(booking: Booking & { payment: Payment | null }) {
+  try {
+    const session = await stripe.checkout.sessions.retrieve(booking.payment!.transactionId!);
+    // The same key for the same booking, so a double click refunds only once.
+    await stripe.refunds.create(
+      { payment_intent: session.payment_intent as string },
+      { idempotencyKey: `refund-${booking.id}` },
+    );
+  } catch (err) {
+    // Already refunded in an earlier try that stopped halfway: just finish the job.
+    if ((err as { code?: string }).code !== "charge_already_refunded") {
+      console.error(`Could not refund booking ${booking.id}`, err);
+      throw new ApiError(502, "The refund did not go through, so the booking is not cancelled. Try again.");
+    }
+  }
+  const [cancelled] = await prisma.$transaction([
+    prisma.booking.update({ where: { id: booking.id }, data: { status: "CANCELLED" } }),
+    prisma.payment.update({ where: { bookingId: booking.id }, data: { status: "REFUNDED" } }),
+  ]);
+  return cancelled;
 }
 
 // Cancel every unpaid booking whose time is up. It runs before we read or take
