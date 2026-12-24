@@ -1,0 +1,125 @@
+// Prisma schema: the single source of truth for the database.
+// Six tables: User, Category, Turf, Booking, Payment, Review.
+// Business rule: a turf cannot be booked twice for the same date + hour.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // pooled connection, used by the app at runtime
+  directUrl = env("DIRECT_URL") // direct connection, used by `prisma migrate`
+}
+
+// Three roles. Each lands on its own dashboard after login.
+enum Role {
+  USER // a player who books turfs
+  OWNER // a turf owner who manages turfs and approves bookings
+  ADMIN // the platform admin
+}
+
+enum BookingStatus {
+  PENDING // created, not paid yet
+  PAID // payment verified on the server
+  APPROVED // the owner approved the paid booking
+  COMPLETED // the slot is over
+  CANCELLED // cancelled by the user or owner
+}
+
+model User {
+  id        String    @id @default(uuid())
+  name      String
+  email     String    @unique
+  password  String? // null for Google-only accounts (no password set)
+  image     String?
+  role      Role      @default(USER)
+  isBlocked Boolean   @default(false) // admin can block a user
+  googleId  String?   @unique // set when the account signs in with Google
+  turfs     Turf[]    @relation("OwnerTurfs") // turfs this user owns (OWNER)
+  bookings  Booking[] // bookings this user made (USER)
+  payments  Payment[]
+  reviews   Review[] // reviews this user wrote
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+// A turf belongs to one category (football, cricket, badminton, ...).
+// Categories are managed by the admin and used to filter the turf list.
+model Category {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  turfs     Turf[]
+  createdAt DateTime @default(now())
+}
+
+model Turf {
+  id           String    @id @default(uuid())
+  name         String
+  description  String
+  location     String
+  pricePerHour Int // taka, whole number
+  image        String?
+  isActive     Boolean   @default(true)
+  ownerId      String
+  owner        User      @relation("OwnerTurfs", fields: [ownerId], references: [id])
+  categoryId   String
+  category     Category  @relation(fields: [categoryId], references: [id])
+  bookings     Booking[]
+  reviews      Review[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([ownerId])
+  @@index([categoryId])
+}
+
+model Booking {
+  id        String        @id @default(uuid())
+  turfId    String
+  turf      Turf          @relation(fields: [turfId], references: [id])
+  userId    String
+  user      User          @relation(fields: [userId], references: [id])
+  date      String // "2026-12-25", one calendar day
+  slotHour  Int // 0-23, a one-hour slot starting at this hour
+  amount    Int // price charged for this booking (taka)
+  status    BookingStatus @default(PENDING)
+  payment   Payment?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([userId])
+  @@index([turfId, date])
+  // A partial unique index (date + hour per turf, ignoring CANCELLED) is added
+  // in the migration SQL, because Prisma cannot express a partial unique here.
+}
+
+model Payment {
+  id            String   @id @default(uuid())
+  bookingId     String   @unique
+  booking       Booking  @relation(fields: [bookingId], references: [id])
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+  amount        Int
+  provider      String   @default("stripe")
+  transactionId String? // Stripe checkout session / payment intent id
+  status        String   @default("PENDING") // PENDING | PAID | FAILED
+  createdAt     DateTime @default(now())
+}
+
+// A user reviews a turf they have actually played on (a COMPLETED booking).
+// One review per user per turf, so nobody can flood a turf with ratings.
+model Review {
+  id        String   @id @default(uuid())
+  turfId    String
+  turf      Turf     @relation(fields: [turfId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  rating    Int // 1 to 5
+  comment   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([turfId, userId])
+  @@index([turfId])
+}
